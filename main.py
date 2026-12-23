@@ -11,7 +11,7 @@ from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Star, StarTools, Context
 
 URL = "https://api.github.com/repos/Caihangnnn/Tendou-Kei-Wiki/contents/data/kei-feedback.json"
-PAT = r"^/?(?:凯伊|柯伊)(自动同步|自动审核|复审|绑定|反馈|建议|待审|通过|拒绝|状态|同步|帮助|查询)(?:\s+([\s\S]+))?$"
+PAT = r"^/?(自动同步|自动审核|复审|绑定|反馈|建议|待审|通过|拒绝|状态|同步|帮助|查询)\s+kei(?:\s+([\s\S]+))?$"
 
 
 class KeiFeedback(Star):
@@ -69,81 +69,81 @@ class KeiFeedback(Star):
                     db.execute("SELECT 1 FROM config WHERE k='dirty'").fetchone()
                 )
 
-    @filter.command("凯伊反馈", alias={"柯伊反馈"})
+    @filter.command("反馈 kei")
     async def kei_report(self, event: AstrMessageEvent):
-        """群成员 · 描述问题，建议附版本和复现步骤。例：凯伊反馈 骑牛时释放技能会闪退"""
+        """群成员 · 反馈 kei 骑牛时释放技能会闪退 ｜ 描述问题，建议附版本和复现步骤"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊建议", alias={"柯伊建议"})
+    @filter.command("建议 kei")
     async def kei_suggest(self, event: AstrMessageEvent):
-        """群成员 · 提交模组改进想法。例：凯伊建议 希望增加冬季服装"""
+        """群成员 · 建议 kei 希望增加冬季服装 ｜ 提交模组改进想法"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊查询", alias={"柯伊查询"})
+    @filter.command("查询 kei")
     async def kei_lookup(self, event: AstrMessageEvent):
-        """群成员 · 按编号查看状态和摘要。例：凯伊查询 12"""
+        """群成员 · 查询 kei 12 ｜ 按编号查看状态和摘要"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊帮助", alias={"柯伊帮助"})
+    @filter.command("帮助 kei")
     async def kei_help(self, event: AstrMessageEvent):
-        """群成员 · 查看群成员使用说明"""
+        """群成员 · 帮助 kei ｜ 查看群成员使用说明"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊绑定", alias={"柯伊绑定"})
+    @filter.command("绑定 kei")
     async def kei_bind(self, event: AstrMessageEvent):
-        """管理员 · 首次使用时在目标群绑定小鲸"""
+        """管理员 · 绑定 kei ｜ 首次使用时在目标群绑定小鲸"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊待审", alias={"柯伊待审"})
+    @filter.command("待审 kei")
     async def kei_pending(self, event: AstrMessageEvent):
-        """管理员 · 查看最早的 4 条待审反馈"""
+        """管理员 · 待审 kei ｜ 查看最早的 4 条待审反馈"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊通过", alias={"柯伊通过"})
+    @filter.command("通过 kei")
     async def kei_approve(self, event: AstrMessageEvent):
-        """管理员 · 填写编号和脱敏后的公开摘要。例：凯伊通过 12 骑乘时释放技能导致闪退"""
+        """管理员 · 通过 kei 12 骑乘时释放技能导致闪退 ｜ 填写编号和脱敏后的公开摘要"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊拒绝", alias={"柯伊拒绝"})
+    @filter.command("拒绝 kei")
     async def kei_reject(self, event: AstrMessageEvent):
-        """管理员 · 拒绝一条待审反馈。例：凯伊拒绝 12"""
+        """管理员 · 拒绝 kei 12 ｜ 拒绝一条待审反馈"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊复审", alias={"柯伊复审"})
+    @filter.command("复审 kei")
     async def kei_review_again(self, event: AstrMessageEvent):
-        """管理员 · 将已收录的反馈退回待审。例：凯伊复审 12"""
+        """管理员 · 复审 kei 12 ｜ 将已收录的反馈退回待审"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊状态", alias={"柯伊状态"})
+    @filter.command("状态 kei")
     async def kei_status(self, event: AstrMessageEvent):
-        """管理员 · 更新已收录反馈的处理进度。例：凯伊状态 12 已修复"""
+        """管理员 · 状态 kei 12 已修复 ｜ 更新已收录反馈的处理进度"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊同步", alias={"柯伊同步"})
+    @filter.command("同步 kei")
     async def kei_sync_now(self, event: AstrMessageEvent):
-        """管理员 · 立即将所有已收录摘要发布到 Wiki"""
+        """管理员 · 同步 kei ｜ 立即将所有已收录摘要发布到 Wiki"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊自动审核", alias={"柯伊自动审核"})
+    @filter.command("自动审核 kei")
     async def kei_auto_review(self, event: AstrMessageEvent):
-        """管理员 · 查看 AI 审核状态，追加「开启」或「关闭」切换"""
+        """管理员 · 自动审核 kei ｜ 查看 AI 审核状态，追加「开启」或「关闭」切换"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("凯伊自动同步", alias={"柯伊自动同步"})
+    @filter.command("自动同步 kei")
     async def kei_auto_sync(self, event: AstrMessageEvent):
-        """管理员 · 查看同步结果，追加「开启」或「关闭」切换"""
+        """管理员 · 自动同步 kei ｜ 查看同步结果，追加「开启」或「关闭」切换"""
         async for reply in self.handle(event):
             yield reply
 
@@ -229,7 +229,7 @@ class KeiFeedback(Star):
                     (summary, i),
                 ).rowcount
         if not changed:
-            return f"已记录 #{i}，请用凯伊查询 {i} 查看最新状态。"
+            return f"已记录 #{i}，请发送 查询 kei {i} 查看最新状态。"
         return f"小鲸已自动收录 #{i}：{summary}（尚未同步 Wiki）"
 
     async def run(self, db, group, admin, op, arg):
@@ -238,12 +238,12 @@ class KeiFeedback(Star):
         if not cfg.get("group"):
             if admin and op == "绑定":
                 q("INSERT INTO config VALUES('group',?)", (group,))
-                return "已绑定本群。发送 凯伊帮助 查看用法。"
-            return "请 AstrBot 管理员在目标群发送 凯伊绑定。" if admin else None
+                return "已绑定本群。发送 帮助 kei 查看用法。"
+            return "请 AstrBot 管理员在目标群发送 绑定 kei。" if admin else None
         if group != cfg["group"]:
             return
         if op == "帮助":
-            return "凯伊反馈 描述 / 凯伊建议 想法 / 凯伊查询 编号。请勿提供隐私信息，反馈可能交由 AI 审核，仅公开摘要。"
+            return "反馈 kei 描述 / 建议 kei 想法 / 查询 kei 编号。请勿提供隐私信息，反馈可能交由 AI 审核，仅公开摘要。"
         if op in ("反馈", "建议"):
             if not 4 <= len(arg) <= 500:
                 return "请输入 4 到 500 字，建议注明版本和复现步骤。"
@@ -286,7 +286,7 @@ class KeiFeedback(Star):
             if arg in ("开启", "关闭"):
                 q("INSERT OR REPLACE INTO config VALUES('auto',?)", (arg,))
             mode = arg if arg in ("开启", "关闭") else cfg.get("auto", "关闭")
-            return f"自动审核已{mode}。凯伊自动审核 开启 / 关闭。开启后新反馈会交给当前会话模型处理，发布由自动同步开关控制。"
+            return f"自动审核已{mode}。自动审核 kei 开启 / 关闭。开启后新反馈会交给当前会话模型处理，发布由自动同步开关控制。"
         if op == "复审":
             changed = q(
                 "UPDATE records SET status='待审',summary=NULL WHERE id=? AND status='已收录'",
@@ -347,9 +347,9 @@ class KeiFeedback(Star):
                 (value, i),
             )
         else:
-            return "凯伊通过 编号 脱敏摘要（限160字） / 凯伊拒绝 编号 / 凯伊状态 编号 已修复"
+            return "通过 kei 编号 脱敏摘要（限160字） / 拒绝 kei 编号 / 状态 kei 编号 已修复"
         return (
-            "已保存。自动同步关闭时请发送 凯伊同步。"
+            "已保存。自动同步关闭时请发送 同步 kei。"
             if cur.rowcount
             else "请检查编号或当前状态。"
         )
