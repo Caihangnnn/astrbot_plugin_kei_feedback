@@ -11,7 +11,7 @@ from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Star, StarTools, Context
 
 URL = "https://api.github.com/repos/Caihangnnn/Tendou-Kei-Wiki/contents/data/kei-feedback.json"
-PAT = r"^/?(自动同步|自动审核|复审|绑定|反馈|建议|待审|通过|拒绝|状态|同步|帮助|查询)\s+kei(?:\s+([\s\S]+))?$"
+PAT = r"^/?(自动同步|自动审核|复审|绑定|反馈|建议|待审|通过|拒绝|状态|同步|帮助|查询)\s*kei(?:\s+([\s\S]+))?$"
 
 
 class KeiFeedback(Star):
@@ -69,81 +69,68 @@ class KeiFeedback(Star):
                     db.execute("SELECT 1 FROM config WHERE k='dirty'").fetchone()
                 )
 
-    @filter.command("反馈 kei")
+    @filter.command("反馈kei", alias={"反馈 kei"}, desc="群成员 · 反馈 kei 骑牛时释放技能会闪退 ｜ 描述问题，建议附版本和复现步骤")
     async def kei_report(self, event: AstrMessageEvent):
-        """群成员 · 反馈 kei 骑牛时释放技能会闪退 ｜ 描述问题，建议附版本和复现步骤"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("建议 kei")
+    @filter.command("建议kei", alias={"建议 kei"}, desc="群成员 · 建议 kei 希望增加冬季服装 ｜ 提交模组改进想法")
     async def kei_suggest(self, event: AstrMessageEvent):
-        """群成员 · 建议 kei 希望增加冬季服装 ｜ 提交模组改进想法"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("查询 kei")
+    @filter.command("查询kei", alias={"查询 kei"}, desc="群成员 · 查询 kei 12 ｜ 按编号查看状态和摘要")
     async def kei_lookup(self, event: AstrMessageEvent):
-        """群成员 · 查询 kei 12 ｜ 按编号查看状态和摘要"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("帮助 kei")
+    @filter.command("帮助kei", alias={"帮助 kei"}, desc="群成员 · 帮助 kei ｜ 查看群成员使用说明")
     async def kei_help(self, event: AstrMessageEvent):
-        """群成员 · 帮助 kei ｜ 查看群成员使用说明"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("绑定 kei")
+    @filter.command("绑定kei", alias={"绑定 kei"}, desc="管理员 · 绑定 kei ｜ 首次使用时在目标群绑定小鲸")
     async def kei_bind(self, event: AstrMessageEvent):
-        """管理员 · 绑定 kei ｜ 首次使用时在目标群绑定小鲸"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("待审 kei")
+    @filter.command("待审kei", alias={"待审 kei"}, desc="管理员 · 待审 kei ｜ 查看最早的 4 条待审反馈")
     async def kei_pending(self, event: AstrMessageEvent):
-        """管理员 · 待审 kei ｜ 查看最早的 4 条待审反馈"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("通过 kei")
+    @filter.command("通过kei", alias={"通过 kei"}, desc="管理员 · 通过 kei 12 骑乘时释放技能导致闪退 ｜ 填写编号和脱敏后的公开摘要")
     async def kei_approve(self, event: AstrMessageEvent):
-        """管理员 · 通过 kei 12 骑乘时释放技能导致闪退 ｜ 填写编号和脱敏后的公开摘要"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("拒绝 kei")
+    @filter.command("拒绝kei", alias={"拒绝 kei"}, desc="管理员 · 拒绝 kei 12 ｜ 拒绝一条待审反馈")
     async def kei_reject(self, event: AstrMessageEvent):
-        """管理员 · 拒绝 kei 12 ｜ 拒绝一条待审反馈"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("复审 kei")
+    @filter.command("复审kei", alias={"复审 kei"}, desc="管理员 · 复审 kei 12 ｜ 将已收录的反馈退回待审")
     async def kei_review_again(self, event: AstrMessageEvent):
-        """管理员 · 复审 kei 12 ｜ 将已收录的反馈退回待审"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("状态 kei")
+    @filter.command("状态kei", alias={"状态 kei"}, desc="管理员 · 状态 kei 12 已修复 ｜ 更新已收录反馈的处理进度")
     async def kei_status(self, event: AstrMessageEvent):
-        """管理员 · 状态 kei 12 已修复 ｜ 更新已收录反馈的处理进度"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("同步 kei")
+    @filter.command("同步kei", alias={"同步 kei"}, desc="管理员 · 同步 kei ｜ 立即将所有已收录摘要发布到 Wiki")
     async def kei_sync_now(self, event: AstrMessageEvent):
-        """管理员 · 同步 kei ｜ 立即将所有已收录摘要发布到 Wiki"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("自动审核 kei")
+    @filter.command("自动审核kei", alias={"自动审核 kei"}, desc="管理员 · 自动审核 kei ｜ 查看 AI 审核状态，追加「开启」或「关闭」切换")
     async def kei_auto_review(self, event: AstrMessageEvent):
-        """管理员 · 自动审核 kei ｜ 查看 AI 审核状态，追加「开启」或「关闭」切换"""
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("自动同步 kei")
+    @filter.command("自动同步kei", alias={"自动同步 kei"}, desc="管理员 · 自动同步 kei ｜ 查看同步结果，追加「开启」或「关闭」切换")
     async def kei_auto_sync(self, event: AstrMessageEvent):
-        """管理员 · 自动同步 kei ｜ 查看同步结果，追加「开启」或「关闭」切换"""
         async for reply in self.handle(event):
             yield reply
 
