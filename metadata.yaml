@@ -1,6 +1,6 @@
 name: astrbot_plugin_kei_feedback
 display_name: 小鲸社区反馈
-desc: 在配置页管理多个模组，独立设置 AI 审核、GitHub 同步与入群欢迎。群里 @小鲸 发送「模组列表」或「反馈 kei 内容」。
-version: v1.3.1
+desc: 在配置页管理多个模组，支持状态快捷指令、开发者回复、AI 审核与 Wiki 同步。群里 @小鲸 发送「模组列表」或「反馈 kei 内容」。
+version: v1.4.0
 author: Caihangnnn
 repo: https://github.com/Caihangnnn/astrbot_plugin_kei_feedback

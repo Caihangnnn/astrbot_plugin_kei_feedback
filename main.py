@@ -15,7 +15,7 @@ import logging
 from urllib.parse import quote
 
 LOG = logging.getLogger(__name__)
-PAT = r"^/?(重审|自动同步|自动审核|复审|绑定|反馈|建议|待审|通过|拒绝|状态|同步|帮助|查询)(?:\s+([a-z][a-z0-9_-]{0,23})|(kei))(?:\s+([\s\S]+))?$"
+PAT = r"^/?(待处理|处理中|修复中|已计划|已修复|已采纳|不予采纳|回复|清除回复|重审|自动同步|自动审核|复审|绑定|反馈|建议|待审|通过|拒绝|状态|同步|帮助|查询)(?:\s+([a-z][a-z0-9_-]{0,23})|(kei))(?:\s+([\s\S]+))?$"
 DEFAULT_TARGET = "Caihangnnn/Tendou-Kei-Wiki:main:data/kei-feedback.json"
 
 
@@ -68,6 +68,11 @@ class Mod:
             """)
 
             q = db.execute
+            if "reply" not in {row[1] for row in q("PRAGMA table_info(records)")}:
+                q("ALTER TABLE records ADD COLUMN reply TEXT")
+            q("""CREATE TRIGGER IF NOT EXISTS mark_reply_dirty AFTER UPDATE OF reply ON records
+                 WHEN NEW.reply IS NOT OLD.reply AND NEW.summary IS NOT NULL
+                 BEGIN INSERT OR REPLACE INTO config VALUES('dirty','1'); END""")
             cfg = dict(q("SELECT k,v FROM config"))
             old = cfg.get(
                 "target", DEFAULT_TARGET if self.code == "kei" else self.target
@@ -237,8 +242,15 @@ class Mod:
                 return i, op, arg
             return f"小鲸已记录{op} #{i}，待管理员审核。"
         if op == "查询":
-            row = q("SELECT status,summary FROM records WHERE id=?", (arg,)).fetchone()
-            return f"{row[0]} {row[1] or ''}" if row else "编号不存在"
+            row = q(
+                "SELECT status,summary,reply FROM records WHERE id=?", (arg,)
+            ).fetchone()
+            if not row:
+                return "编号不存在"
+            answer = f"{row[0]} {row[1] or ''}"
+            if row[1] and row[2]:
+                answer += f"\n开发者回复：{row[2]}"
+            return answer
         if not admin:
             return "该操作仅限 AstrBot 管理员。"
         if op == "重审":
@@ -279,7 +291,7 @@ class Mod:
             return f"自动审核已{mode}。自动审核 {self.code} 开启 / 关闭。开启后新反馈会交给当前会话模型处理，发布由自动同步开关控制。"
         if op == "复审":
             changed = q(
-                "UPDATE records SET status='待审',summary=NULL WHERE id=? AND status='已收录'",
+                "UPDATE records SET status='待审',summary=NULL,reply=NULL WHERE id=? AND status='已收录'",
                 (arg,),
             ).rowcount
             return "已退回待审，下次同步后撤下。" if changed else "仅可复审已收录记录。"
@@ -295,9 +307,12 @@ class Mod:
             )
         if op == "同步":
             rows = [
-                dict(zip(("id", "kind", "status", "summary"), r))
+                dict(
+                    zip(("id", "kind", "status", "summary"), r),
+                    **({"reply": r[4]} if r[4] else {}),
+                )
                 for r in q(
-                    "SELECT id,kind,status,summary FROM records WHERE summary IS NOT NULL ORDER BY id DESC"
+                    "SELECT id,kind,status,summary,reply FROM records WHERE summary IS NOT NULL ORDER BY id DESC"
                 )
             ]
             if not rows and not cfg.get("sha"):
@@ -312,6 +327,51 @@ class Mod:
         parts = arg.split(maxsplit=1)
         i = parts[0] if parts else ""
         value = parts[1].strip() if len(parts) > 1 else ""
+        statuses = {
+            "已收录",
+            "待处理",
+            "处理中",
+            "修复中",
+            "已计划",
+            "已修复",
+            "已采纳",
+            "不予采纳",
+        }
+        if op in statuses or op in {"回复", "清除回复", "状态"}:
+            if not re.fullmatch(r"[1-9][0-9]{0,17}", i) or (
+                op not in {"回复", "状态"} and value
+            ):
+                return f"用法：{op} {self.code} 编号" + (
+                    " 回复内容" if op == "回复" else " 处理状态" if op == "状态" else ""
+                )
+            if op in {"回复", "清除回复"}:
+                if op == "回复":
+                    value = " ".join(value.split())
+                    if not 1 <= len(value) <= 300 or self.risky(value):
+                        return "请提供 1 至 300 字的公开回复，不要包含联系方式、链接或密钥。"
+                cur = q(
+                    "UPDATE records SET reply=? WHERE id=? AND summary IS NOT NULL",
+                    (value or None, i),
+                )
+                message = "已保存开发者回复" if value else "已清除开发者回复"
+            else:
+                state = value if op == "状态" else op
+                if state not in statuses:
+                    return "支持待处理、处理中、修复中、已计划、已修复、已采纳、不予采纳、已收录。"
+                cur = q(
+                    "UPDATE records SET status=? WHERE id=? AND summary IS NOT NULL",
+                    (state, i),
+                )
+                message = f"状态已更新为「{state}」"
+            if not cur.rowcount:
+                return "编号不存在或尚未收录，请先确认审核结果。"
+            manual = cfg.get("publish") != "开启" or cfg.get("target_changed")
+            hint = (
+                f"请发送 同步 {self.code} 发布。"
+                if manual
+                else "变更将自动同步到 Wiki。"
+            )
+            return f"#{i} {message}。{hint}"
         if op == "拒绝":
             cur = q(
                 "UPDATE records SET status='拒绝' WHERE id=? AND status='待审'", (i,)
@@ -323,17 +383,6 @@ class Mod:
         ):
             cur = q(
                 "UPDATE records SET summary=?,status='已收录' WHERE id=? AND status='待审'",
-                (value, i),
-            )
-        elif op == "状态" and value in (
-            "修复中",
-            "已修复",
-            "已采纳",
-            "已计划",
-            "已收录",
-        ):
-            cur = q(
-                "UPDATE records SET status=? WHERE id=? AND summary IS NOT NULL",
                 (value, i),
             )
         else:
@@ -661,6 +710,55 @@ class KeiFeedback(Star):
         desc="管理员 · 重审 kei 1 ｜ 让 AI 重新审核待审记录，通过后按同步设置发布",
     )
     async def retry_review(self, event: AstrMessageEvent):
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("待处理", desc="管理员 · 待处理 kei 1 ｜ 重新列为待处理")
+    async def kei_pending_again(self, event: AstrMessageEvent):
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("处理中", desc="管理员 · 处理中 kei 1 ｜ 标记正在处理")
+    async def kei_working(self, event: AstrMessageEvent):
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("修复中", desc="管理员 · 修复中 kei 1 ｜ 标记正在修复")
+    async def kei_fixing(self, event: AstrMessageEvent):
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("已计划", desc="管理员 · 已计划 kei 1 ｜ 列入开发计划")
+    async def kei_planned(self, event: AstrMessageEvent):
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("已修复", desc="管理员 · 已修复 kei 1 ｜ 标记问题已修复")
+    async def kei_fixed(self, event: AstrMessageEvent):
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("已采纳", desc="管理员 · 已采纳 kei 1 ｜ 标记建议已采纳")
+    async def kei_accepted(self, event: AstrMessageEvent):
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command(
+        "不予采纳", desc="管理员 · 不予采纳 kei 1 ｜ 公开保留记录，标记不予采纳"
+    )
+    async def kei_declined(self, event: AstrMessageEvent):
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command(
+        "回复", desc="管理员 · 回复 kei 1 已定位到技能冲突 ｜ 发布或替换公开开发者回复"
+    )
+    async def kei_reply(self, event: AstrMessageEvent):
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("清除回复", desc="管理员 · 清除回复 kei 1 ｜ 清除当前开发者回复")
+    async def kei_clear_reply(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
