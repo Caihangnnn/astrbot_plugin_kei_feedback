@@ -1,0 +1,129 @@
+{
+  "platform_id": {
+    "description": "QQ 机器人连接 ID",
+    "type": "string",
+    "default": "哈基米官方版",
+    "hint": "填写 AstrBot 机器人列表里的连接 ID。"
+  },
+  "mods": {
+    "type": "template_list",
+    "description": "模组管理",
+    "hint": "每个模组单独添加，保存后在目标群 @小鲸 发送「绑定 代号」。",
+    "templates": {
+      "mod": {
+        "name": "反馈模组",
+        "display_item": "name",
+        "items": {
+          "name": {
+            "description": "模组名称",
+            "type": "string",
+            "default": "",
+            "hint": "供 AI 审核和群欢迎使用"
+          },
+          "code": {
+            "description": "模组代号",
+            "type": "string",
+            "default": "",
+            "hint": "小写英文字母开头，最多 24 位，可含数字、下划线和短横线。代号对应数据库，请勿随意改名。"
+          },
+          "enabled": {
+            "description": "启用此模组",
+            "type": "bool",
+            "default": true,
+            "hint": "停用会暂停指令和同步，保留数据。"
+          },
+          "repo": {
+            "description": "GitHub 仓库",
+            "type": "string",
+            "default": "",
+            "hint": "格式为 所有者/仓库名，留空时仅在本地收集。"
+          },
+          "branch": {
+            "description": "目标分支",
+            "type": "string",
+            "default": "main",
+            "hint": ""
+          },
+          "path": {
+            "description": "反馈文件路径",
+            "type": "string",
+            "default": "",
+            "hint": "留空使用 data/代号-feedback.json。首次同步可自动创建 JSON 文件。"
+          },
+          "token": {
+            "description": "GitHub Token（仅此模组）",
+            "type": "string",
+            "default": "",
+            "hint": "请通过 HTTPS 或 SSH 隧道填写。令牌会保存到服务器配置文件，勿截图分享。",
+            "secret": true,
+            "obvious_hint": true
+          },
+          "env": {
+            "description": "令牌环境变量名",
+            "type": "string",
+            "default": "",
+            "hint": "未填 Token 时读取，默认使用大写代号加 _WIKI_TOKEN，例如 KEI_WIKI_TOKEN。"
+          },
+          "interval": {
+            "description": "同步间隔（秒）",
+            "type": "int",
+            "default": 15,
+            "hint": "允许 10 至 3600 秒，出错后逐步延长。"
+          },
+          "auto": {
+            "description": "AI 自动审核",
+            "type": "string",
+            "default": "跟随群设置",
+            "hint": "开启后将新反馈交给会话模型。选跟随群设置时由群管理员指令控制。",
+            "options": [
+              "跟随群设置",
+              "开启",
+              "关闭"
+            ]
+          },
+          "publish": {
+            "description": "自动同步到 GitHub",
+            "type": "string",
+            "default": "跟随群设置",
+            "hint": "开启即发布全部已审核摘要，两个开关同时开启时不再等待人工确认。",
+            "options": [
+              "跟随群设置",
+              "开启",
+              "关闭"
+            ]
+          },
+          "welcome": {
+            "description": "新成员入群欢迎",
+            "type": "bool",
+            "default": true,
+            "hint": "仅在绑定群收到 QQ 成员加入事件时触发。"
+          },
+          "greeting": {
+            "description": "欢迎语开头",
+            "type": "string",
+            "default": "",
+            "hint": "留空使用默认欢迎语，自动附上指令示例。同群多个模组共用第一条欢迎语。"
+          }
+        }
+      }
+    },
+    "default": [
+      {
+        "name": "天童柯伊",
+        "code": "kei",
+        "enabled": true,
+        "repo": "Caihangnnn/Tendou-Kei-Wiki",
+        "branch": "main",
+        "path": "data/kei-feedback.json",
+        "token": "",
+        "env": "",
+        "interval": 15,
+        "auto": "跟随群设置",
+        "publish": "跟随群设置",
+        "welcome": true,
+        "greeting": "",
+        "__template_key": "mod"
+      }
+    ]
+  }
+}
