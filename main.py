@@ -225,7 +225,19 @@ class Mod:
         if group != cfg["group"]:
             return
         if op == "帮助":
-            return f"反馈 {self.code} 描述 / 建议 {self.code} 想法 / 查询 {self.code} 编号。请勿提供隐私信息，反馈可能交由 AI 审核，仅公开摘要。"
+            lines = ["先 @小鲸，再发送下面的指令："]
+            if self.code == "kei":
+                lines.append("查wiki kei 石油发电机\n  查看物品、配方和科技资料")
+            lines.extend(
+                [
+                    f"反馈 {self.code} 问题描述",
+                    f"建议 {self.code} 改进想法",
+                    f"查询 {self.code} 12（换成你的编号）",
+                    "模组列表  查看本群模组",
+                    "请勿提交隐私信息。反馈可能由 AI 审核，公开内容包括摘要、进度和开发者回复。",
+                ]
+            )
+            return "\n".join(lines)
         if op in ("反馈", "建议"):
             if not 4 <= len(arg) <= 500:
                 return "请输入 4 到 500 字，建议注明版本和复现步骤。"
@@ -532,11 +544,19 @@ class KeiFeedback(Star):
                 first.item.get("greeting", "").strip() or "欢迎加入反馈群，我是小鲸 🐳"
             )
             codes = "、".join(f"{m.name}（{m.code}）" for m in active)
-            content = (
-                f"{greeting}\n本群模组：{codes}\n先 @小鲸，再按例子发消息：\n"
-                f"反馈 {first.code} 骑牛时释放技能会闪退\n建议 {first.code} 希望增加冬季服装\n"
-                f"查询 {first.code} 12（换成你的编号）\n更多用法发「帮助 {first.code}」。请勿提交隐私信息。"
+            lines = [greeting, f"本群模组：{codes}", "", "先 @小鲸，再按例子发消息："]
+            if any(m.code == "kei" for m in active):
+                lines.append("查wiki kei 石油发电机")
+            lines.extend(
+                [
+                    f"反馈 {first.code} 骑牛时释放技能会闪退",
+                    f"建议 {first.code} 希望增加冬季服装",
+                    f"查询 {first.code} 12（换成你的编号）",
+                    "",
+                    f"更多用法发「帮助 {first.code}」。请勿提交隐私信息。",
+                ]
             )
+            content = "\n".join(lines)
             self.join_ids[eid] = True
             if len(self.join_ids) > 256:
                 del self.join_ids[next(iter(self.join_ids))]
