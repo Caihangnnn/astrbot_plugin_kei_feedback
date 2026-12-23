@@ -1,5 +1,6 @@
 name: astrbot_plugin_kei_feedback
 display_name: 小鲸社区反馈
-desc: 指定群收集反馈，AI 或管理员编写公开摘要并同步天童柯伊 Wiki
-version: v1.1.0
+desc: 在 QQ 群 @小鲸 发送「凯伊反馈」或「凯伊建议」。管理员可审核、更新进度并同步到 Wiki，支持 AI 自动审核与自动同步。
+version: v1.1.1
 author: Caihangnnn
+repo: https://github.com/Caihangnnn/astrbot_plugin_kei_feedback

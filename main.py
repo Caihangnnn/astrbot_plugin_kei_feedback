@@ -69,7 +69,84 @@ class KeiFeedback(Star):
                     db.execute("SELECT 1 FROM config WHERE k='dirty'").fetchone()
                 )
 
-    @filter.regex(PAT)
+    @filter.command("凯伊反馈", alias={"柯伊反馈"})
+    async def kei_report(self, event: AstrMessageEvent):
+        """群成员 · 描述问题，建议附版本和复现步骤。例：凯伊反馈 骑牛时释放技能会闪退"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊建议", alias={"柯伊建议"})
+    async def kei_suggest(self, event: AstrMessageEvent):
+        """群成员 · 提交模组改进想法。例：凯伊建议 希望增加冬季服装"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊查询", alias={"柯伊查询"})
+    async def kei_lookup(self, event: AstrMessageEvent):
+        """群成员 · 按编号查看状态和摘要。例：凯伊查询 12"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊帮助", alias={"柯伊帮助"})
+    async def kei_help(self, event: AstrMessageEvent):
+        """群成员 · 查看群成员使用说明"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊绑定", alias={"柯伊绑定"})
+    async def kei_bind(self, event: AstrMessageEvent):
+        """管理员 · 首次使用时在目标群绑定小鲸"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊待审", alias={"柯伊待审"})
+    async def kei_pending(self, event: AstrMessageEvent):
+        """管理员 · 查看最早的 4 条待审反馈"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊通过", alias={"柯伊通过"})
+    async def kei_approve(self, event: AstrMessageEvent):
+        """管理员 · 填写编号和脱敏后的公开摘要。例：凯伊通过 12 骑乘时释放技能导致闪退"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊拒绝", alias={"柯伊拒绝"})
+    async def kei_reject(self, event: AstrMessageEvent):
+        """管理员 · 拒绝一条待审反馈。例：凯伊拒绝 12"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊复审", alias={"柯伊复审"})
+    async def kei_review_again(self, event: AstrMessageEvent):
+        """管理员 · 将已收录的反馈退回待审。例：凯伊复审 12"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊状态", alias={"柯伊状态"})
+    async def kei_status(self, event: AstrMessageEvent):
+        """管理员 · 更新已收录反馈的处理进度。例：凯伊状态 12 已修复"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊同步", alias={"柯伊同步"})
+    async def kei_sync_now(self, event: AstrMessageEvent):
+        """管理员 · 立即将所有已收录摘要发布到 Wiki"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊自动审核", alias={"柯伊自动审核"})
+    async def kei_auto_review(self, event: AstrMessageEvent):
+        """管理员 · 查看 AI 审核状态，追加「开启」或「关闭」切换"""
+        async for reply in self.handle(event):
+            yield reply
+
+    @filter.command("凯伊自动同步", alias={"柯伊自动同步"})
+    async def kei_auto_sync(self, event: AstrMessageEvent):
+        """管理员 · 查看同步结果，追加「开启」或「关闭」切换"""
+        async for reply in self.handle(event):
+            yield reply
+
     async def handle(self, event: AstrMessageEvent):
         if event.get_platform_id() != "哈基米官方版" or not event.get_group_id():
             return
