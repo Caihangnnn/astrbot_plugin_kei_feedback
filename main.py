@@ -10,6 +10,14 @@ import aiohttp
 from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Star, StarTools, Context
 
+WELCOME = (
+    "欢迎加入天童柯伊反馈群，我是小鲸 🐳\n"
+    "先 @小鲸，再按下面的例子发消息就好啦\n"
+    "反馈 kei 骑牛时释放技能会闪退\n"
+    "建议 kei 希望增加冬季服装\n"
+    "查询 kei 12（把 12 换成你的反馈编号）\n"
+    "更多用法发「帮助 kei」。反馈请带上版本和复现步骤，别贴个人信息或密钥哦"
+)
 URL = "https://api.github.com/repos/Caihangnnn/Tendou-Kei-Wiki/contents/data/kei-feedback.json"
 PAT = r"^/?(自动同步|自动审核|复审|绑定|反馈|建议|待审|通过|拒绝|状态|同步|帮助|查询)\s*kei(?:\s+([\s\S]+))?$"
 
@@ -17,6 +25,9 @@ PAT = r"^/?(自动同步|自动审核|复审|绑定|反馈|建议|待审|通过|
 class KeiFeedback(Star):
     def __init__(self, context: Context):
         super().__init__(context)
+        self.join_parser = None
+        self.join_tasks = set()
+        self.join_ids = {}
         self.worker = None
         self.model_context = context
         self.review_slot = asyncio.Lock()
@@ -35,11 +46,87 @@ class KeiFeedback(Star):
             END;
             """)
 
+    def detach_join(self):
+        if self.join_parser:
+            parsers, callback = self.join_parser
+            if parsers.get("group_member_add") is callback:
+                del parsers["group_member_add"]
+            self.join_parser = None
+
+    def attach_join(self):
+        # qq-botpy 1.2.1 has a per-connection dispatcher but lacks this event.
+        lookup = getattr(self.model_context, "get_platform_inst", None)
+        if not lookup or asyncio.iscoroutinefunction(lookup):
+            return
+        platform = lookup("哈基米官方版")
+        client = getattr(platform, "client", None)
+        parsers = getattr(getattr(client, "_connection", None), "parser", None)
+        if (
+            self.join_parser
+            and self.join_parser[0] is parsers
+            and parsers.get("group_member_add") is self.join_parser[1]
+        ):
+            return
+        self.detach_join()
+        if not isinstance(parsers, dict) or "group_member_add" in parsers:
+            return
+
+        def incoming(payload):
+            if (
+                not isinstance(payload, dict)
+                or payload.get("t", "").lower() != "group_member_add"
+            ):
+                return
+            task = asyncio.create_task(self.welcome(client, payload))
+            self.join_tasks.add(task)
+            task.add_done_callback(self.join_tasks.discard)
+
+        parsers["group_member_add"] = incoming
+        self.join_parser = (parsers, incoming)
+
+    async def welcome(self, client, payload):
+        data = payload.get("d")
+        if not isinstance(data, dict) or not (
+            data.get("member_openid") or data.get("user_openid")
+        ):
+            return
+        group = data.get("group_openid")
+        eid = payload.get("id")
+        if not group or not isinstance(eid, str) or not eid or eid in self.join_ids:
+            return
+        try:
+            with closing(sqlite3.connect(self.path)) as db:
+                if not db.execute(
+                    "SELECT 1 FROM config WHERE k='group' AND v=?", (group,)
+                ).fetchone():
+                    return
+            self.join_ids[eid] = True
+            if len(self.join_ids) > 256:
+                del self.join_ids[next(iter(self.join_ids))]
+            async with asyncio.timeout(12):
+                await client.api.post_group_message(
+                    group_openid=group, event_id=eid, msg_type=0, content=WELCOME
+                )
+        except Exception as exc:
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "小鲸入群欢迎失败 %s", type(exc).__name__
+            )
+
     async def initialize(self):
+        self.attach_join()
         if self.worker is None:
             self.worker = asyncio.create_task(self.background())
 
     async def terminate(self):
+        if self.worker:
+            self.worker.cancel()
+        self.detach_join()
+        for task in list(self.join_tasks):
+            task.cancel()
+        if self.join_tasks:
+            await asyncio.gather(*self.join_tasks, return_exceptions=True)
         if self.worker:
             self.worker.cancel()
             try:
@@ -51,7 +138,9 @@ class KeiFeedback(Star):
     async def background(self):
         delay = 15
         while True:
-            await asyncio.sleep(delay)
+            for _ in range(delay // 15):
+                await asyncio.sleep(15)
+                self.attach_join()
             try:
                 failed = await self.tick()
             except sqlite3.Error:
@@ -69,67 +158,115 @@ class KeiFeedback(Star):
                     db.execute("SELECT 1 FROM config WHERE k='dirty'").fetchone()
                 )
 
-    @filter.command("反馈kei", alias={"反馈 kei"}, desc="群成员 · 反馈 kei 骑牛时释放技能会闪退 ｜ 描述问题，建议附版本和复现步骤")
+    @filter.command(
+        "反馈kei",
+        alias={"反馈 kei"},
+        desc="群成员 · 反馈 kei 骑牛时释放技能会闪退 ｜ 描述问题，建议附版本和复现步骤",
+    )
     async def kei_report(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("建议kei", alias={"建议 kei"}, desc="群成员 · 建议 kei 希望增加冬季服装 ｜ 提交模组改进想法")
+    @filter.command(
+        "建议kei",
+        alias={"建议 kei"},
+        desc="群成员 · 建议 kei 希望增加冬季服装 ｜ 提交模组改进想法",
+    )
     async def kei_suggest(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("查询kei", alias={"查询 kei"}, desc="群成员 · 查询 kei 12 ｜ 按编号查看状态和摘要")
+    @filter.command(
+        "查询kei",
+        alias={"查询 kei"},
+        desc="群成员 · 查询 kei 12 ｜ 按编号查看状态和摘要",
+    )
     async def kei_lookup(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("帮助kei", alias={"帮助 kei"}, desc="群成员 · 帮助 kei ｜ 查看群成员使用说明")
+    @filter.command(
+        "帮助kei", alias={"帮助 kei"}, desc="群成员 · 帮助 kei ｜ 查看群成员使用说明"
+    )
     async def kei_help(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("绑定kei", alias={"绑定 kei"}, desc="管理员 · 绑定 kei ｜ 首次使用时在目标群绑定小鲸")
+    @filter.command(
+        "绑定kei",
+        alias={"绑定 kei"},
+        desc="管理员 · 绑定 kei ｜ 首次使用时在目标群绑定小鲸",
+    )
     async def kei_bind(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("待审kei", alias={"待审 kei"}, desc="管理员 · 待审 kei ｜ 查看最早的 4 条待审反馈")
+    @filter.command(
+        "待审kei",
+        alias={"待审 kei"},
+        desc="管理员 · 待审 kei ｜ 查看最早的 4 条待审反馈",
+    )
     async def kei_pending(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("通过kei", alias={"通过 kei"}, desc="管理员 · 通过 kei 12 骑乘时释放技能导致闪退 ｜ 填写编号和脱敏后的公开摘要")
+    @filter.command(
+        "通过kei",
+        alias={"通过 kei"},
+        desc="管理员 · 通过 kei 12 骑乘时释放技能导致闪退 ｜ 填写编号和脱敏后的公开摘要",
+    )
     async def kei_approve(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("拒绝kei", alias={"拒绝 kei"}, desc="管理员 · 拒绝 kei 12 ｜ 拒绝一条待审反馈")
+    @filter.command(
+        "拒绝kei", alias={"拒绝 kei"}, desc="管理员 · 拒绝 kei 12 ｜ 拒绝一条待审反馈"
+    )
     async def kei_reject(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("复审kei", alias={"复审 kei"}, desc="管理员 · 复审 kei 12 ｜ 将已收录的反馈退回待审")
+    @filter.command(
+        "复审kei",
+        alias={"复审 kei"},
+        desc="管理员 · 复审 kei 12 ｜ 将已收录的反馈退回待审",
+    )
     async def kei_review_again(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("状态kei", alias={"状态 kei"}, desc="管理员 · 状态 kei 12 已修复 ｜ 更新已收录反馈的处理进度")
+    @filter.command(
+        "状态kei",
+        alias={"状态 kei"},
+        desc="管理员 · 状态 kei 12 已修复 ｜ 更新已收录反馈的处理进度",
+    )
     async def kei_status(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("同步kei", alias={"同步 kei"}, desc="管理员 · 同步 kei ｜ 立即将所有已收录摘要发布到 Wiki")
+    @filter.command(
+        "同步kei",
+        alias={"同步 kei"},
+        desc="管理员 · 同步 kei ｜ 立即将所有已收录摘要发布到 Wiki",
+    )
     async def kei_sync_now(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("自动审核kei", alias={"自动审核 kei"}, desc="管理员 · 自动审核 kei ｜ 查看 AI 审核状态，追加「开启」或「关闭」切换")
+    @filter.command(
+        "自动审核kei",
+        alias={"自动审核 kei"},
+        desc="管理员 · 自动审核 kei ｜ 查看 AI 审核状态，追加「开启」或「关闭」切换",
+    )
     async def kei_auto_review(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
 
-    @filter.command("自动同步kei", alias={"自动同步 kei"}, desc="管理员 · 自动同步 kei ｜ 查看同步结果，追加「开启」或「关闭」切换")
+    @filter.command(
+        "自动同步kei",
+        alias={"自动同步 kei"},
+        desc="管理员 · 自动同步 kei ｜ 查看同步结果，追加「开启」或「关闭」切换",
+    )
     async def kei_auto_sync(self, event: AstrMessageEvent):
         async for reply in self.handle(event):
             yield reply
