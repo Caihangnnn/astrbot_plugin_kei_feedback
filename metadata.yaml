@@ -1,0 +1,5 @@
+name: astrbot_plugin_kei_feedback
+display_name: 小鲸社区反馈
+desc: 指定群收集反馈，管理员编写公开摘要并同步天童柯伊 Wiki
+version: v1.0.0
+author: Caihangnnn
