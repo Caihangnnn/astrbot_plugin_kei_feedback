@@ -7,14 +7,16 @@ import unicodedata
 import re
 from contextlib import closing
 import aiohttp
+from astrbot.api import logger as astr_logger
 from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Star, StarTools, Context
 
 
 import logging
+import time
 from urllib.parse import quote
 
-LOG = logging.getLogger(__name__)
+LOG = astr_logger
 PAT = r"^/?(待处理|处理中|修复中|已计划|已修复|已采纳|不予采纳|回复|清除回复|重审|自动同步|自动审核|复审|绑定|反馈|建议|待审|通过|拒绝|状态|同步|帮助|查询)(?:\s+([a-z][a-z0-9_-]{0,23})|(kei))(?:\s+([\s\S]+))?$"
 DEFAULT_TARGET = "Caihangnnn/Tendou-Kei-Wiki:main:data/kei-feedback.json"
 
@@ -56,6 +58,7 @@ class Mod:
             self.code + ".sqlite3"
         )
         self.lock = asyncio.Lock()
+        self.audit_at = 0
         with closing(sqlite3.connect(self.path)) as db, db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY,v TEXT);
@@ -78,7 +81,7 @@ class Mod:
                 "target", DEFAULT_TARGET if self.code == "kei" else self.target
             )
             if old != self.target:
-                q("DELETE FROM config WHERE k IN ('sha','last_sync','dirty')")
+                q("DELETE FROM config WHERE k IN ('sha','last_sync','dirty','failure','alert_at')")
                 q("INSERT OR REPLACE INTO config VALUES('publish','关闭')")
                 q("INSERT OR REPLACE INTO config VALUES('target_changed','1')")
             q("INSERT OR REPLACE INTO config VALUES('target',?)", (self.target,))
@@ -92,6 +95,11 @@ class Mod:
                     ):
                         q("INSERT OR REPLACE INTO config VALUES('dirty','1')")
                     q("INSERT OR REPLACE INTO config VALUES(?,?)", (key, mode))
+
+            count = q("SELECT COUNT(*) FROM records WHERE summary IS NOT NULL").fetchone()[0]
+            LOG.info("[KeiSync] %s unpublished=%s", self.code, q("SELECT status,COUNT(*) FROM records WHERE summary IS NULL GROUP BY status").fetchall())
+            LOG.info("[KeiSync] %s approved=%d previous=%s tracked=%s dirty=%s",
+                        self.code, count, cfg.get("last_sync", "-"), bool(cfg.get("sha")), cfg.get("dirty", "0"))
 
     def bound(self, group):
         with closing(sqlite3.connect(self.path)) as db:
@@ -120,13 +128,44 @@ class Mod:
                     not cfg.get("group")
                     or cfg.get("target_changed")
                     or cfg.get("publish") != "开启"
-                    or cfg.get("dirty") != "1"
+                    or (cfg.get("dirty") != "1" and
+                        (not cfg.get("sha") or time.monotonic() < self.audit_at))
                 ):
                     return False
                 await self.run(db, cfg["group"], True, "同步", "")
-                return bool(
-                    db.execute("SELECT 1 FROM config WHERE k='dirty'").fetchone()
-                )
+                self.audit_at = time.monotonic() + 900
+                pending = dict(db.execute("SELECT k,v FROM config"))
+                alert = pending.get("failure") and time.time() >= float(pending.get("alert_at", 0))
+                if alert:
+                    db.execute("INSERT OR REPLACE INTO config VALUES('alert_at',?)", (str(time.time()+21600),))
+        reason = pending.get("failure")
+        if alert:
+            await self.notify(reason)
+        return bool(reason)
+
+    async def notify(self, reason):
+        try:
+            lookup = self.model_context.get_platform_inst
+            if asyncio.iscoroutinefunction(lookup):
+                raise RuntimeError("unsupported adapter")
+            client = lookup(self.platform).client
+            admins = self.model_context.get_config().get("admins_id", [])
+            for uid in set(admins):
+                if not re.fullmatch(r"[0-9a-fA-F]{32}", str(uid)):
+                    continue
+                try:
+                    receipt = await asyncio.wait_for(client.api.post_c2c_message(
+                        openid=str(uid), msg_type=0,
+                        content=f"【小鲸 · {self.code}】Wiki 同步失败：{reason} 数据已保留。请在绑定群发送「自动同步 {self.code}」查看。"
+                    ), 15)
+                    if isinstance(receipt, dict) and receipt.get("id"):
+                        LOG.info("[KeiSync] %s admin notified", self.code)
+                        return
+                except Exception:
+                    continue
+        except Exception:
+            pass
+        LOG.warning("[KeiSync] %s 私聊未确认，将在管理员使用指令时提醒", self.code)
 
     @staticmethod
     def risky(text):
@@ -334,6 +373,13 @@ class Mod:
                 result = await self.sync(db, cfg, rows)
             except Exception:
                 result = "同步失败，记录已保留，请检查网络和仓库权限。"
+            if result.startswith("GitHub 已同步"):
+                q("DELETE FROM config WHERE k IN ('failure','alert_at')")
+                LOG.info("[KeiSync] %s %s", self.code, result)
+            else:
+                q("INSERT OR REPLACE INTO config VALUES('dirty','1')")
+                q("INSERT OR REPLACE INTO config VALUES('failure',?)", (result,))
+                LOG.warning("[KeiSync] %s %s", self.code, result)
             q("INSERT OR REPLACE INTO config VALUES('last_sync',?)", (result,))
             return result
         parts = arg.split(maxsplit=1)
@@ -431,10 +477,15 @@ class Mod:
             if remote == data:
                 sha = old["sha"]
             else:
-                if cfg.get("sha") != old["sha"] and (
-                    cfg.get("sha") or remote.strip() != b"[]"
-                ):
-                    return "远端文件已被其他人修改，已停止覆盖。"
+                if cfg.get("sha") != old["sha"]:
+                    try:
+                        empty = json.loads(remote) == []
+                    except (ValueError, UnicodeError):
+                        empty = False
+                    if not empty or not rows:
+                        return "远端文件已被其他人修改，已停止覆盖。"
+                    if cfg.get("sha"):
+                        LOG.warning("[KeiSync] %s 远端空数组，恢复 %d 条公开摘要", self.code, len(rows))
                 body = dict(
                     message="更新已审核的社区反馈",
                     branch=self.branch,
@@ -482,6 +533,7 @@ class KeiFeedback(Star):
             codes.add(code)
             targets.add(target)
             self.mods[code] = Mod(context, item, spec)
+            self.mods[code].platform = self.platform
 
     def detach_join(self):
         if self.join_parser:
@@ -803,8 +855,11 @@ class KeiFeedback(Star):
                 result = await mod.run(
                     db, group, event.is_admin(), m[1], (m[4] or "").strip()
                 )
+                warning = db.execute("SELECT v FROM config WHERE k='failure'").fetchone()
         if isinstance(result, tuple):
             result = await mod.review(*result, event.unified_msg_origin)
+        if result and warning and event.is_admin() and m[1] not in ("同步", "自动同步"):
+            result += f"\n⚠ Wiki 同步失败：{warning[0]} 请检查「自动同步 {code}」。"
         if result:
             event.stop_event()
             yield event.plain_result(f"【{mod.name} · {code}】{result}")
